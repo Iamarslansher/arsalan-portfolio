@@ -54,36 +54,48 @@ project's Authentication → Sign-in method settings, then restart the app. If
 it says **Check Firebase Database Rules**, publish the rules above and verify
 that the configured Realtime Database belongs to the same Firebase project.
 
-## Gemini AI assistant configuration
+## Arsalan AI assistant
 
-The chat API is `app/api/chat/route.js`. It uses Google's OpenAI-compatible
-Gemini endpoint with the **Gemini 3.8 Flash** model by default. Google lists
-this model's standard input and output as free of charge in the free tier,
-subject to Google's account eligibility, usage limits, and availability. If
-Gemini 3.8 Flash returns a temporary overload (503), the API retries once with
-Gemini 3.5 Flash-Lite.
+"Arsalan AI" is the floating chat assistant (launcher: `components/PortfolioChatbot.jsx`,
+panel: `components/PortfolioChatbotPanel.jsx`, message/project/CTA components:
+`components/arsalan-ai/`). The server route is `app/api/chat/route.js`; prompt,
+intent detection and link safety are in `lib/arsalanAIServer.js`. All facts come
+from [`src/data/portfolioData.js`](./src/data/portfolioData.js) (unchanged,
+shared with the Projects section).
 
-1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
-2. Set `GEMINI_API_KEY` to that key in `.env.local` for local development and
-   in your deployment provider's server-side environment settings. For
-   compatibility, the server also accepts the existing `LLM_API_KEY` name.
-3. `GEMINI_MODEL` defaults to `gemini-3.8-flash`; `GEMINI_BASE_URL` defaults to
-   `https://generativelanguage.googleapis.com/v1beta/openai`.
+### Environment variables (server-side only)
 
-Copy `.env.example` to `.env.local` and replace the placeholders. Never prefix
-the Gemini key with `NEXT_PUBLIC_`. The server retrieves portfolio facts from
-[`src/data/portfolioData.js`](./src/data/portfolioData.js), selects likely
-relevant projects, validates and bounds input, limits requests in memory, and
-does not persist chat history. Google's free-tier terms state that submitted
-content may be used to improve its products; do not send private information
-to this portfolio assistant.
+```env
+LLM_API_KEY=your_gemini_api_key
+LLM_MODEL=your_supported_gemini_model
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+```
 
-The built-in limit is 8 requests per minute per detected client address per
-running server instance. In-memory limits are best-effort and are not shared
-between serverless instances; use a shared rate-limit service for stronger
-production abuse protection. The provider request has a 20-second timeout.
-Missing Gemini configuration and provider errors return helpful setup/contact
-information instead of a fabricated AI answer.
+Copy `.env.example` to `.env.local` for local development and add the same
+variables in Vercel -> Settings -> Environment Variables, then redeploy. Never
+prefix the key with `NEXT_PUBLIC_`. The older `GEMINI_API_KEY`, `GEMINI_MODEL`
+and `GEMINI_BASE_URL` names still work as fallbacks. If no model is set the
+route uses its built-in default; set `LLM_MODEL` to a model ID shown in Google
+AI Studio (Chat -> Get code) that your key can use.
+
+### How it works
+
+- The route validates input (roles, lengths, 12 messages, 40k body), rate limits
+  (8 requests/minute per address, in memory), times out after 20 seconds and
+  retries once with a lighter model on a 503. It never logs the API key.
+- Project cards and the "Contact Arsalan" button are chosen by the server from
+  `portfolioData.js`, not by the AI, and any URL in an AI reply that is not in
+  the portfolio data is removed.
+- `GET /api/chat` only reports whether a key is configured (used for the
+  "Online" indicator); it does not call Gemini.
+- Chat history is not stored. Google's free tier may use submitted content to
+  improve its products; do not send private information.
+- Edit `FEATURED_TITLES` in `src/data/arsalanAI.js` to change which projects
+  appear first for "best projects" questions. To show thumbnails, add an
+  `image: "/projects/name.jpg"` field to a project in `portfolioData.js`.
+
+In-memory rate limits are best-effort and not shared between serverless
+instances; use a shared store (e.g. Upstash Redis) for stronger protection.
 
 ## Run, lint, and build
 

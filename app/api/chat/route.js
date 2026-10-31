@@ -1,32 +1,42 @@
 import { NextResponse } from "next/server";
 import {
-  portfolioData,
-  SYSTEM_INSTRUCTION,
-} from "@/src/data/portfolioData";
+  buildSystemPrompt,
+  detectIntent,
+  keepVerifiedLinks,
+} from "@/lib/arsalanAIServer";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-const requestLimit = 8;
-const windowMs = 60_000;
+/* ---------- limits ---------- */
+const REQUESTS_PER_WINDOW = 8;
+const WINDOW_MS = 60_000;
+const MAX_BODY_CHARS = 40_000;
+const MAX_MESSAGES = 12;
+const MAX_USER_CHARS = 1_000;
+const MAX_ASSISTANT_CHARS = 6_000;
+const TIMEOUT_MS = 20_000;
+const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+const DEFAULT_MODEL = "gemini-3.8-flash"; // used only if LLM_MODEL / GEMINI_MODEL are not set
+const FALLBACK_MODEL = "gemini-3.5-flash-lite"; // retried once if the main model returns 503
+
 const requestsByAddress = new Map();
-const maxRequestBytes = 6_000;
 
 function isRateLimited(address) {
   const now = Date.now();
-  const timestamps = (requestsByAddress.get(address) || []).filter(
-    (timestamp) => now - timestamp < windowMs,
+  const recent = (requestsByAddress.get(address) || []).filter(
+    (timestamp) => now - timestamp < WINDOW_MS,
   );
-
-  if (timestamps.length >= requestLimit) {
-    requestsByAddress.set(address, timestamps);
+  if (recent.length >= REQUESTS_PER_WINDOW) {
+    requestsByAddress.set(address, recent);
     return true;
   }
-  timestamps.push(now);
-  requestsByAddress.set(address, timestamps);
+  recent.push(now);
+  requestsByAddress.set(address, recent);
 
   if (requestsByAddress.size > 5_000) {
-    for (const [key, recent] of requestsByAddress) {
-      if (!recent.some((timestamp) => now - timestamp < windowMs)) {
+    for (const [key, stamps] of requestsByAddress) {
+      if (!stamps.some((timestamp) => now - timestamp < WINDOW_MS)) {
         requestsByAddress.delete(key);
       }
     }
@@ -37,62 +47,45 @@ function isRateLimited(address) {
   return false;
 }
 
-function selectRelevantPortfolioFacts(query) {
-  const terms = new Set(
-    query
-      .toLowerCase()
-      .split(/[^a-z0-9+#.]+/)
-      .filter((term) => term.length > 2),
-  );
-  const projects = portfolioData.projects
-    .map((project) => {
-      const searchable = [
-        project.title,
-        project.category,
-        project.desc,
-        ...project.tech,
-      ]
-        .join(" ")
-        .toLowerCase();
-      const score = [...terms].reduce(
-        (total, term) => total + (searchable.includes(term) ? 1 : 0),
-        0,
-      );
-      return { project, score };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6)
-    .map(({ project }) => project);
-
-  return {
-    ...portfolioData,
-    projects: projects.length ? projects : portfolioData.projects.slice(0, 6),
-  };
+function getConfig() {
+  // LLM_* names are preferred; the older GEMINI_* names keep working.
+  const apiKey = process.env.LLM_API_KEY || process.env.GEMINI_API_KEY;
+  const model =
+    process.env.LLM_MODEL || process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const baseUrl = (
+    process.env.LLM_BASE_URL || process.env.GEMINI_BASE_URL || DEFAULT_BASE_URL
+  ).replace(/\/+$/, "");
+  return { apiKey, model, baseUrl };
 }
 
-function keepVerifiedLinks(reply) {
-  const verifiedLinks = new Set(
-    [
-      ...portfolioData.projects.flatMap((project) => [project.code, project.live]),
-      ...Object.values(portfolioData.contact),
-      `mailto:${portfolioData.contact.email}`,
-      "https://arsalansher.dev",
-    ]
-      .filter(Boolean)
-      .map((link) => link.replace(/\/+$/, "").toLowerCase()),
-  );
+function fail(status, code, error, extra = {}) {
+  return NextResponse.json({ error, code, fallback: true, ...extra }, { status });
+}
 
-  return reply.replace(
-    /(?:https?:\/\/|mailto:)[^\s<>"')\]]+/gi,
-    (candidate) => {
-      const punctuation = candidate.match(/[.,!?;:]*$/)?.[0] || "";
-      const link = candidate.slice(0, candidate.length - punctuation.length);
-      return verifiedLinks.has(link.replace(/\/+$/, "").toLowerCase())
-        ? candidate
-        : `link not listed${punctuation}`;
-    },
+function validateMessages(input) {
+  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_MESSAGES) {
+    return null;
+  }
+  const messages = input.map((message) => ({
+    role: message?.role,
+    content: typeof message?.content === "string" ? message.content.trim() : "",
+  }));
+  const valid = messages.every(
+    (message) =>
+      (message.role === "user" || message.role === "assistant") &&
+      message.content.length > 0 &&
+      message.content.length <=
+        (message.role === "user" ? MAX_USER_CHARS : MAX_ASSISTANT_CHARS),
   );
+  if (!valid || messages[messages.length - 1].role !== "user") return null;
+  return messages;
+}
+
+// Lets the chat UI show "Online" only when the service is configured.
+// It does not call the AI provider.
+export async function GET() {
+  const { apiKey } = getConfig();
+  return NextResponse.json({ available: Boolean(apiKey) });
 }
 
 export async function POST(request) {
@@ -104,129 +97,53 @@ export async function POST(request) {
   ).slice(0, 100);
 
   if (isRateLimited(address)) {
-    return NextResponse.json(
-      { error: "Too many messages. Please wait a minute and try again." },
-      { status: 429 },
-    );
+    return fail(429, "rate_limited", "Too many messages. Please wait a minute and try again.");
   }
 
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > maxRequestBytes) {
-    return NextResponse.json(
-      { error: "Your message is too long. Please shorten it and try again." },
-      { status: 413 },
-    );
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_BODY_CHARS) {
+    return fail(413, "too_large", "Your message is too long. Please shorten it and try again.");
   }
 
   let rawBody;
   try {
-    const reader = request.body?.getReader();
-    if (!reader) {
-      return NextResponse.json(
-        { error: "The request body is required." },
-        { status: 400 },
-      );
-    }
-
-    const chunks = [];
-    let totalBytes = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        totalBytes += value.byteLength;
-        if (totalBytes > maxRequestBytes) {
-          await reader.cancel();
-          return NextResponse.json(
-            {
-              error: "Your message is too long. Please shorten it and try again.",
-            },
-            { status: 413 },
-          );
-        }
-        chunks.push(value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-
-    const bytes = new Uint8Array(totalBytes);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    rawBody = new TextDecoder().decode(bytes);
+    rawBody = await request.text();
   } catch {
-    return NextResponse.json(
-      { error: "Unable to read the request body." },
-      { status: 400 },
-    );
+    return fail(400, "bad_request", "Unable to read the request.");
+  }
+  if (rawBody.length > MAX_BODY_CHARS) {
+    return fail(413, "too_large", "Your message is too long. Please shorten it and try again.");
   }
 
   let body;
   try {
     body = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json(
-      { error: "The request must contain valid JSON." },
-      { status: 400 },
+    return fail(400, "bad_request", "The request must contain valid JSON.");
+  }
+
+  const messages = validateMessages(body?.messages);
+  if (!messages) {
+    return fail(
+      400,
+      "bad_request",
+      `Please send a valid message of up to ${MAX_USER_CHARS} characters.`,
     );
   }
 
-  const messages = body?.messages;
-  if (
-    !Array.isArray(messages) ||
-    messages.length < 1 ||
-    messages.length > 10 ||
-    messages.some(
-      (message) =>
-        !message ||
-        !["user", "assistant"].includes(message.role) ||
-        typeof message.content !== "string" ||
-        message.content.length < 1 ||
-        message.content.length > 1_500,
-    ) ||
-    messages[messages.length - 1]?.role !== "user"
-  ) {
-    return NextResponse.json(
-      { error: "Please send a valid message of up to 1,500 characters." },
-      { status: 400 },
+  const { apiKey, model, baseUrl } = getConfig();
+  if (!apiKey) {
+    console.error("[arsalan-ai] LLM_API_KEY (or GEMINI_API_KEY) is not set.");
+    return fail(
+      503,
+      "not_configured",
+      "Arsalan AI isn't available right now. You can still browse the projects or contact Arsalan directly.",
     );
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  if (!apiKey || !model) {
-    return NextResponse.json(
-      {
-        error:
-          "The AI assistant is not configured yet. Add a Google AI Studio key to the server-side GEMINI_API_KEY setting, or contact Arsalan directly and browse the projects below.",
-        fallback: true,
-      },
-      { status: 503 },
-    );
-  }
+  const { projectIds, showCta } = detectIntent(messages[messages.length - 1].content);
+  const system = buildSystemPrompt({ projectIds, showCta });
 
-  const baseUrl = (
-    process.env.GEMINI_BASE_URL ||
-    "https://generativelanguage.googleapis.com/v1beta/openai"
-  ).replace(/\/+$/, "");
-  const facts = selectRelevantPortfolioFacts(
-    messages[messages.length - 1].content,
-  );
-  const providerMessages = [
-    {
-      role: "system",
-      content: `${SYSTEM_INSTRUCTION}
-
-Relevant project matches for the visitor's latest question:
-${JSON.stringify(facts.projects)}
-
-Use plain URLs rather than Markdown links.`,
-    },
-    ...messages,
-  ];
   const requestCompletion = (requestedModel) =>
     fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -236,95 +153,83 @@ Use plain URLs rather than Markdown links.`,
       },
       body: JSON.stringify({
         model: requestedModel,
-        temperature: 0.2,
-        max_tokens: 450,
-        messages: providerMessages,
+        temperature: 0.3,
+        max_tokens: 1_000,
+        messages: [{ role: "system", content: system }, ...messages],
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });
 
   try {
     let upstream = await requestCompletion(model);
-    let usingFallbackModel = false;
-    if (upstream.status === 503 && model !== "gemini-3.5-flash-lite") {
-      console.warn(
-        `${model} is overloaded; retrying the request with Gemini 3.5 Flash-Lite.`,
-      );
-      upstream = await requestCompletion("gemini-3.5-flash-lite");
-      usingFallbackModel = true;
+    let usedModel = model;
+    if (upstream.status === 503 && model !== FALLBACK_MODEL) {
+      console.warn(`[arsalan-ai] ${model} is overloaded; retrying with ${FALLBACK_MODEL}.`);
+      upstream = await requestCompletion(FALLBACK_MODEL);
+      usedModel = FALLBACK_MODEL;
     }
 
     if (!upstream.ok) {
-      const providerBody = await upstream.text();
-      let providerError;
+      const providerBody = await upstream.text().catch(() => "");
+      let providerMessage = providerBody.slice(0, 500);
       try {
-        providerError = JSON.parse(providerBody);
+        const parsed = JSON.parse(providerBody);
+        if (typeof parsed?.error?.message === "string") {
+          providerMessage = parsed.error.message.slice(0, 500);
+        }
       } catch {
-        providerError = null;
+        /* keep raw text */
       }
-      const providerMessage =
-        typeof providerError?.error?.message === "string"
-          ? providerError.error.message.slice(0, 500)
-          : providerBody.slice(0, 500) || "No error detail returned.";
-      console.error("Gemini provider returned an error.", {
-        model: usingFallbackModel ? "gemini-3.5-flash-lite" : model,
+      // Details go to server logs only (the API key is never logged).
+      console.error("[arsalan-ai] provider error", {
+        model: usedModel,
         httpStatus: upstream.status,
-        providerStatus: providerError?.error?.status,
         message: providerMessage,
       });
 
-      const errorsByStatus = {
-        400: "Gemini rejected the request. Check the API key and model configuration.",
-        401: "Gemini rejected the API key. Check that GEMINI_API_KEY (or LLM_API_KEY) is a valid Google AI Studio key.",
-        403: "Gemini denied access. Check the API key's project access, model availability, and free-tier eligibility.",
-        404: "Gemini could not find the configured model or API endpoint. Check GEMINI_MODEL and GEMINI_BASE_URL.",
-        429: "Gemini's free-tier request limit has been reached. Wait and try again later.",
-        503: "Gemini is experiencing high demand right now. Please retry in a little while.",
-      };
-      const error =
-        errorsByStatus[upstream.status] ||
-        "The Gemini service is temporarily unavailable. Please try again shortly.";
-      return NextResponse.json(
-        {
-          error,
-          fallback: true,
-          ...(process.env.NODE_ENV === "development"
-            ? {
-                diagnostic: {
-                  providerStatus: upstream.status,
-                  message: providerMessage,
-                },
-              }
-            : {}),
-        },
-        { status: 502 },
+      const diagnostic =
+        process.env.NODE_ENV === "development"
+          ? { diagnostic: { providerStatus: upstream.status, message: providerMessage } }
+          : {};
+
+      if (upstream.status === 429) {
+        return fail(
+          429,
+          "quota",
+          "Arsalan AI is busy right now. Please try again in a little while, or contact Arsalan directly.",
+          diagnostic,
+        );
+      }
+      return fail(
+        502,
+        "ai_unavailable",
+        "Arsalan AI is temporarily unavailable. Please try again shortly, or contact Arsalan directly.",
+        diagnostic,
       );
     }
 
     const result = await upstream.json();
     const reply = result?.choices?.[0]?.message?.content;
     if (typeof reply !== "string" || !reply.trim()) {
-      console.error("LLM provider returned no usable completion.");
-      return NextResponse.json(
-        {
-          error: "The AI assistant returned an empty reply. Please try again.",
-          fallback: true,
-        },
-        { status: 502 },
-      );
+      console.error("[arsalan-ai] provider returned no usable completion.");
+      return fail(502, "ai_unavailable", "Arsalan AI returned an empty reply. Please try again.");
     }
 
-    return NextResponse.json({ reply: keepVerifiedLinks(reply.trim()) });
+    return NextResponse.json({
+      message: keepVerifiedLinks(reply.trim()),
+      projectIds,
+      showCta,
+    });
   } catch (error) {
-    console.error("LLM provider request failed.", error);
-    return NextResponse.json(
-      {
-        error:
-          "The AI assistant is temporarily unavailable. You can still browse the projects or contact Arsalan directly.",
-        fallback: true,
-      },
-      { status: 502 },
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      return fail(504, "timeout", "Arsalan AI took too long to respond. Please try again.");
+    }
+    console.error("[arsalan-ai] provider request failed:", error?.message);
+    return fail(
+      502,
+      "ai_unavailable",
+      "Arsalan AI is temporarily unavailable. Please try again shortly, or contact Arsalan directly.",
     );
   }
 }

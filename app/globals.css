@@ -110,3 +110,10 @@ html {
 .chat-action-link {
   @apply rounded-full border border-white/10 px-3 py-1.5 text-xs text-primary hover:border-primary/50 hover:text-white;
 }
+
+.arsalan-ai-panel {
+  height: min(36rem, calc(100vh - 11rem));
+  height: min(36rem, calc(100dvh - 11rem));
+  max-height: calc(100vh - 11rem);
+  max-height: calc(100dvh - 11rem);
+}
