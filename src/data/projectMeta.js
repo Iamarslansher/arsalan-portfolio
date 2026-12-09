@@ -29,7 +29,9 @@ export const projectMeta = {
     featured: true,
     cover: unsplash("photo-1677442136019-21780ecad995"),
   },
-
+  // "Ideas-Valut": {
+  //   cover: unsplash("photo-1506784983877-45594efa4cbe"),
+  // },
   "job-search-agent": { cover: unsplash("photo-1485827404703-89b55fcc595e") },
   "e-commerce-platform": { cover: unsplash("photo-1556742049-0cfed4f6a45d") },
   "expense-tracker": { cover: unsplash("photo-1554224155-6726b3ff858f") },

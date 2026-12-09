@@ -80,8 +80,12 @@ export default function Services() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
-                className="glass rounded-2xl p-8 border border-white/5 hover:border-primary/40 hover:-translate-y-2 transition-all duration-300 group"
+                className="glass relative overflow-hidden rounded-2xl p-8 border border-white/5 hover:border-primary/40 hover:-translate-y-2 transition-all duration-300 group"
               >
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-0 h-[3px] w-full origin-left scale-x-0 bg-gradient-to-r from-primary via-cyan-300 to-secondary transition-transform duration-500 ease-out group-hover:scale-x-100"
+                />
                 <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                   <Icon className="text-primary" size={26} />
                 </div>
