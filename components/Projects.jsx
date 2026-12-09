@@ -2,7 +2,13 @@
 
 import { forwardRef, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ExternalLink, Github, Star } from "lucide-react";
+import {
+  ArrowUpRight,
+  ExternalLink,
+  Github,
+  Layers3,
+  Star,
+} from "lucide-react";
 import { portfolioData } from "@/src/data/portfolioData";
 import { projectMeta, slugify } from "@/src/data/projectMeta";
 
@@ -34,8 +40,7 @@ const allProjects = portfolioData.projects.map((project) => {
 
 function ProjectImage({ project, tall }) {
   const [failed, setFailed] = useState(false);
-  const source = project.screenshot || project.cover;
-  const isScreenshot = Boolean(project.screenshot);
+  const source = project.screenshot;
   const showImage = source && !failed;
 
   return (
@@ -48,7 +53,7 @@ function ProjectImage({ project, tall }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={source}
-          alt={isScreenshot ? `${project.title} screenshot` : ""}
+          alt={`${project.title} project screenshot`}
           width={900}
           height={560}
           loading="lazy"
@@ -58,13 +63,50 @@ function ProjectImage({ project, tall }) {
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center">
-          <span
-            aria-hidden="true"
-            className="text-5xl transition-transform duration-300 group-hover:scale-110"
-          >
-            {project.emoji}
-          </span>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 overflow-hidden bg-slate-950"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(6,182,212,0.2),transparent_38%),radial-gradient(circle_at_85%_85%,rgba(139,92,246,0.2),transparent_38%)]" />
+          <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:28px_28px]" />
+          <div className="absolute inset-x-5 bottom-4 top-4 flex flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/80 shadow-2xl backdrop-blur-sm transition-transform duration-500 group-hover:scale-[1.03]">
+            <div className="flex h-8 items-center gap-1.5 border-b border-white/10 px-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-400/80" />
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-300/80" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300/80" />
+              <span className="ml-auto flex items-center gap-1 text-[9px] uppercase tracking-[0.16em] text-white/35">
+                <Layers3 size={10} /> Project preview
+              </span>
+            </div>
+            <div className="flex flex-1 items-center gap-4 px-5 sm:gap-6 sm:px-8">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-primary/20 to-secondary/20 text-3xl shadow-lg shadow-primary/10 sm:h-16 sm:w-16 sm:text-4xl">
+                {project.emoji}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-semibold text-white sm:text-base">
+                  {project.title}
+                </p>
+                <p className="mt-1 text-[10px] text-muted sm:text-xs">
+                  {project.category}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {(project.tech || []).slice(0, 3).map((technology) => (
+                    <span
+                      key={technology}
+                      className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[9px] text-white/60"
+                    >
+                      {technology}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 px-5 pb-3 sm:px-8">
+              <span className="h-1.5 w-1/3 rounded-full bg-primary/40" />
+              <span className="h-1.5 w-1/5 rounded-full bg-secondary/40" />
+              <span className="h-1.5 w-1/4 rounded-full bg-white/10" />
+            </div>
+          </div>
         </div>
       )}
       {showImage && (
@@ -117,8 +159,12 @@ const ProjectCard = forwardRef(function ProjectCard(
       animate={{ opacity: 1, scale: 1 }}
       exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
       transition={{ duration: reduceMotion ? 0 : 0.25 }}
-      className="glass group flex flex-col overflow-hidden rounded-2xl border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
+      className="glass group relative isolate flex flex-col overflow-hidden rounded-2xl border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
     >
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 z-10 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-primary via-cyan-300 to-secondary transition-transform duration-500 ease-out group-hover:scale-x-100"
+      />
       {hasLive ? (
         <a
           href={project.live}
@@ -265,14 +311,40 @@ export default function Projects() {
           viewport={{ once: true }}
           className="mb-10 text-center"
         >
-          <p className="eyebrow mb-3">Portfolio</p>
+          <p className="eyebrow mb-3">Selected Work</p>
           <h2 className="font-display text-3xl font-bold sm:text-4xl">
-            Featured <span className="text-gradient">Projects</span>
+            Projects with <span className="text-gradient">Purpose</span>
           </h2>
           <p className="mx-auto mt-3 max-w-lg text-sm text-muted">
-            A mix of AI agents, full-stack applications, and frontend projects.
+            A selection of applications and tools built across frontend,
+            full-stack, and AI-focused work. Explore the live demos and source
+            code where available.
           </p>
         </motion.div>
+
+        <div className="mb-8 flex flex-wrap justify-center gap-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-muted">
+            <span className="font-semibold text-white">{allProjects.length}</span>
+            Projects
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <span className="font-semibold text-white">
+              {allProjects.filter((project) => isRealLink(project.live)).length}
+            </span>
+            Live demos
+          </div>
+          <a
+            href={portfolioData.contact.github}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-2 text-xs text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
+          >
+            <Github size={14} aria-hidden="true" />
+            GitHub profile
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </a>
+        </div>
 
         <div className="mb-10 flex flex-wrap justify-center gap-3">
           {filters.map((filter) => (
@@ -297,22 +369,24 @@ export default function Projects() {
         </div>
 
         {featured.length > 0 && (
-          <div className="mb-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <AnimatePresence mode="popLayout">
-              {featured.map((project) => (
-                <ProjectCard
-                  key={project.title}
-                  project={project}
-                  tall
-                  reduceMotion={reduceMotion}
-                />
-              ))}
-            </AnimatePresence>
+          <div className="mb-10">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <AnimatePresence mode="popLayout">
+                {featured.map((project) => (
+                  <ProjectCard
+                    key={project.title}
+                    project={project}
+                    tall
+                    reduceMotion={reduceMotion}
+                  />
+                ))}
+              </AnimatePresence>
+            </div>
           </div>
         )}
 
         {featured.length > 0 && rest.length > 0 && (
-          <h3 className="mb-6 mt-12 text-center text-sm font-semibold uppercase tracking-[0.2em] text-muted">
+          <h3 className="mb-6 mt-12 text-center font-display text-lg font-bold uppercase tracking-[0.2em] text-gradient drop-shadow-[0_0_16px_rgba(6,182,212,0.35)]">
             More projects
           </h3>
         )}
