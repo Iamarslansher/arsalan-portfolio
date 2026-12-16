@@ -76,7 +76,9 @@ variables in Vercel -> Settings -> Environment Variables, then redeploy. Never
 prefix the key with `NEXT_PUBLIC_`. The older `GEMINI_API_KEY`, `GEMINI_MODEL`
 and `GEMINI_BASE_URL` names still work as fallbacks. If no model is set the
 route uses its built-in default; set `LLM_MODEL` to a model ID shown in Google
-AI Studio (Chat -> Get code) that your key can use.
+AI Studio (Chat -> Get code) that your key can use. For the low-cost Gemini
+Flash-Lite model, use `gemini-3.5-flash-lite`. The old
+`gemini-3.5-flash` value is automatically mapped to that supported model.
 
 ### How it works
 

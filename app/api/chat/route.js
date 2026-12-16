@@ -50,8 +50,12 @@ function isRateLimited(address) {
 function getConfig() {
   // LLM_* names are preferred; the older GEMINI_* names keep working.
   const apiKey = process.env.LLM_API_KEY || process.env.GEMINI_API_KEY;
-  const model =
+  const configuredModel =
     process.env.LLM_MODEL || process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const model =
+    configuredModel === "gemini-3.5-flash"
+      ? FALLBACK_MODEL
+      : configuredModel;
   const baseUrl = (
     process.env.LLM_BASE_URL || process.env.GEMINI_BASE_URL || DEFAULT_BASE_URL
   ).replace(/\/+$/, "");

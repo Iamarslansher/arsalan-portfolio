@@ -25,8 +25,7 @@ const siteDescription =
 export const metadata = {
   metadataBase: new URL(siteUrl),
   title: siteTitle,
-  description:
-    siteDescription,
+  description: siteDescription,
   keywords: [
     "Arsalan Sher",
     "Frontend Developer",
@@ -40,6 +39,11 @@ export const metadata = {
   ],
   authors: [{ name: "Arsalan Sher" }],
   creator: "Arsalan Sher",
+  icons: {
+    icon: [{ url: "/icon.png", sizes: "256x256", type: "image/png" }],
+    shortcut: ["/icon.png"],
+    apple: [{ url: "/icon.png", sizes: "256x256", type: "image/png" }],
+  },
   openGraph: {
     title: siteTitle,
     description: siteDescription,
@@ -47,7 +51,7 @@ export const metadata = {
     siteName: "Arsalan Sher Portfolio",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/og-banner.png",
         width: 1200,
         height: 630,
         alt: "Arsalan Sher — Frontend and MERN Stack Developer",
@@ -62,7 +66,7 @@ export const metadata = {
     description: siteDescription,
     images: [
       {
-        url: "/opengraph-image",
+        url: "/og-banner.png",
         alt: "Arsalan Sher — Frontend and MERN Stack Developer",
       },
     ],

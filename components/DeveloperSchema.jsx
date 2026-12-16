@@ -4,6 +4,7 @@ const personSchema = {
   name: "Arsalan Sher",
   jobTitle: "Frontend & MERN Stack Developer",
   url: "https://arsalan-portfolio-pied.vercel.app/",
+  image: "https://arsalan-portfolio-pied.vercel.app/og-banner.png",
   sameAs: [
     "https://github.com/Iamarslansher",
     "https://www.linkedin.com/in/arsalan-sher-0bb9b32a8",
