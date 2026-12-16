@@ -1,5 +1,6 @@
 import { Poppins, Inter } from "next/font/google";
 import { MotionConfig } from "framer-motion";
+import DeveloperSchema from "@/components/DeveloperSchema";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -16,36 +17,55 @@ const inter = Inter({
   display: "swap",
 });
 
+const siteUrl = "https://arsalan-portfolio-pied.vercel.app/";
+const siteTitle = "Arsalan Sher | Frontend & MERN Stack Developer";
+const siteDescription =
+  "Explore Arsalan Sher's frontend and MERN stack projects, skills, and experience building responsive web applications with React, Next.js, Node.js, and MongoDB.";
+
 export const metadata = {
-  metadataBase: new URL("https://arsalansher.dev"),
-  title: "Arsalan Sher | Frontend-Focused MERN Stack Developer",
+  metadataBase: new URL(siteUrl),
+  title: siteTitle,
   description:
-    "Arsalan Sher is a Frontend-Focused MERN Stack Developer building modern, responsive, scalable, and user-friendly web applications with React, Next.js, and the MERN Stack.",
+    siteDescription,
   keywords: [
     "Arsalan Sher",
     "Frontend Developer",
-    "React Developer",
     "MERN Stack Developer",
+    "React Developer",
     "Next.js Developer",
-    "Web Developer Karachi",
+    "Node.js Developer",
+    "Web Developer Karachi Pakistan",
+    "React portfolio",
+    "MERN stack projects",
   ],
   authors: [{ name: "Arsalan Sher" }],
+  creator: "Arsalan Sher",
   openGraph: {
-    title: "Arsalan Sher | Frontend-Focused MERN Stack Developer",
-    description:
-      "Building modern, responsive, scalable, and user-friendly web applications with React, Next.js, and the MERN Stack.",
-    url: "https://arsalansher.dev",
+    title: siteTitle,
+    description: siteDescription,
+    url: siteUrl,
     siteName: "Arsalan Sher Portfolio",
-    images: ["/og-image.jpg"],
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Arsalan Sher — Frontend and MERN Stack Developer",
+      },
+    ],
     locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Arsalan Sher | Frontend-Focused MERN Stack Developer",
-    description:
-      "Building modern, responsive, scalable, and user-friendly web applications with React, Next.js, and the MERN Stack.",
-    images: ["/og-image.jpg"],
+    title: siteTitle,
+    description: siteDescription,
+    images: [
+      {
+        url: "/opengraph-image",
+        alt: "Arsalan Sher — Frontend and MERN Stack Developer",
+      },
+    ],
   },
   robots: { index: true, follow: true },
 };
@@ -54,6 +74,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${poppins.variable} ${inter.variable}`}>
       <body className="bg-bg text-text antialiased noise-bg">
+        <DeveloperSchema />
         <MotionConfig reducedMotion="user">{children}</MotionConfig>
       </body>
     </html>

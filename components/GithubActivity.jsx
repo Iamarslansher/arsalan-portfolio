@@ -275,7 +275,7 @@ export default function GithubActivity() {
               <div className="flex-1 flex items-center justify-center">
                 <img
                   src={`https://streak-stats.demolab.com/?user=${USERNAME}&theme=tokyonight&hide_border=true&background=111827&stroke=1e293b&ring=06B6D4&fire=8B5CF6&currStreakLabel=06B6D4&sideLabels=CBD5E1&dates=CBD5E1&currStreakNum=ffffff&sideNums=ffffff`}
-                  alt="GitHub Streak Stats"
+                  alt="Arsalan Sher's GitHub contribution streak statistics"
                   className="w-full max-w-sm mx-auto rounded-xl"
                   loading="lazy"
                 />
@@ -296,7 +296,7 @@ export default function GithubActivity() {
             <div className="flex justify-center">
               <img
                 src={`https://github-readme-stats.vercel.app/api?username=${USERNAME}&show_icons=true&theme=tokyonight&hide_border=true&bg_color=111827&title_color=06B6D4&icon_color=8B5CF6&text_color=CBD5E1&rank_icon=github`}
-                alt="GitHub Stats"
+                alt="Arsalan Sher's GitHub profile statistics"
                 className="w-full max-w-lg rounded-xl"
                 loading="lazy"
               />

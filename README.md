@@ -97,6 +97,17 @@ AI Studio (Chat -> Get code) that your key can use.
 In-memory rate limits are best-effort and not shared between serverless
 instances; use a shared store (e.g. Upstash Redis) for stronger protection.
 
+## SEO and indexing
+
+The root layout defines the canonical metadata base and social preview metadata
+for `https://arsalan-portfolio-pied.vercel.app/`. The branded Open Graph image
+is generated at `/opengraph-image`; the Person JSON-LD is rendered by
+`components/DeveloperSchema.jsx`. Route handlers serve the sitemap at
+`/sitemap.xml` and crawler rules at `/robots.txt`.
+
+If the production domain changes, update the URL in `app/layout.js`,
+`app/sitemap.js`, `app/robots.js`, and `components/DeveloperSchema.jsx` together.
+
 ## Run, lint, and build
 
 ```bash
